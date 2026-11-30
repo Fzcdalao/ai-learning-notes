@@ -1,29 +1,36 @@
 from fastmcp import FastMCP
-from fastmcp.server.auth.providers.jwt import RSAKeyPair, StaticTokenVerifier, JWTVerifier
+from fastmcp.server.auth import AccessToken
+from fastmcp.server.auth.providers.jwt import RSAKeyPair, JWTVerifier
+from fastmcp.server.dependencies import get_access_token
 
 #1.生成RSA密钥对
 key_pair = RSAKeyPair.generate()
-# print(key_pair.public_key)
 
-#2.配置认证的提供方
+#2.配置认证的提供方（public_key 本身就是 PEM 字符串，直接用，不用落盘读文件）
 verifier = JWTVerifier(
-    public_key=open("public.pem", encoding="utf-8").read(),  # 注意是 PEM 字符串，不是 key 对象
-    issuer="http://www.fzc.com",
+    public_key=key_pair.public_key,
+    issuer="https://www.fzc.com",
     audience="mg-dev-server",
 )
 
-#服务器，模拟生成一个token
+#3.服务器，模拟生成一个token
 token = key_pair.create_token(
     subject='dev_user',             #主题
-    issuer='http://www.fzc.com',    # 签发方的标识，一般填公司域名
+    issuer='https://www.fzc.com',    # 签发方的标识，一般填公司域名
     audience='mg-dev-server',       # 服务商的标识
     scopes=['fzc','invoke_tools'],  #可以存放一些数据和操作还有其他的
-    expires_in=3600,                #有效时间
+    expires_in_seconds=3600,        #有效时间
 )
+
+
 
 print(f'token: {token}')
 
-server = FastMCP(name='MyMCP',instructions='python代码实现的MCP服务器')
+server = FastMCP(
+    name='MyMCP',
+    instructions='python代码实现的MCP服务器',
+    auth=verifier #用于校验token的
+)
 #工具
 @server.tool(name='say_hello')
 def say_hello(username:str)->str:
@@ -43,3 +50,15 @@ def get_config()->dict:
         "version":"1.2.0",
         "features":["tools","resources"],
     }
+#得到验证之后的token
+@server.tool(name='access_token')
+def access_token(username:str)->str:
+    """查看当前调用者的身份和权限"""
+    tok: AccessToken | None = get_access_token()
+    if tok:
+        print(f'client_id: {tok.client_id}')  #如果验证通过，打印身份信息
+        print(tok.scopes)  #查看一下权限（字段名是 scopes，不是 scope）
+        #不要把原始 token 返回给客户端，只返回身份摘要
+        return f'client_id={tok.client_id}, scopes={tok.scopes}'
+    else:
+        return '由于没有权限，所以不能查看，请客户端传入有效的token'
