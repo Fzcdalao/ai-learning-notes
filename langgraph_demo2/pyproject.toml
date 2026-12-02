@@ -10,8 +10,10 @@ license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
     "langchain>=1.4.10",
+    "langchain-mcp-adapters>=0.3.2,<0.4",
     "langchain-openai>=1.7.4",
     "langgraph>=1.2.14",
+    "mcp>=1.24,<2.0",
     "python-dotenv>=1.0.1",
 ]
 
@@ -29,6 +31,13 @@ packages = ["langgraph.templates.agent", "agent"]
 [[tool.uv.index]]
 url = "https://mirrors.aliyun.com/pypi/simple/"
 default = true
+
+[tool.uv]
+# langgraph-api 声明 mcp>=2.3.0（仅用于其可选的"把graph暴露为MCP服务"端点），
+# 而 langchain-mcp-adapters 0.3.x 只支持 mcp<2.0，二者冲突。
+# 强制全项目统一 mcp 1.x：langgraph dev 本地开发不受影响，仅该可选端点被禁用（无害警告）。
+override-dependencies = ["mcp>=1.24,<2.0"]
+
 [tool.setuptools.package-dir]
 "langgraph.templates.agent" = "src/agent"
 "agent" = "src/agent"
